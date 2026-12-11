@@ -1,0 +1,9 @@
+.env
+.env.*
+!.env.example
+browser_data/
+__pycache__/
+*.db
+*.db-*
+resume.*
+.venv/

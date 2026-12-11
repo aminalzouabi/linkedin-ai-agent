@@ -1,0 +1,51 @@
+{
+  "user_profile": {
+    "first_name": "",
+    "last_name": "",
+    "email": "",
+    "phone": "",
+    "country_code": "",
+    "city": "",
+    "country": "",
+    "resume_path": "resume.pdf",
+    "education": "",
+    "certifications": [],
+    "experience": [],
+    "skills": [],
+    "languages": {},
+    "screening_answers": {}
+  },
+  "search_settings": {
+    "keywords": [
+      "AI Intern",
+      "Artificial Intelligence Intern",
+      "IT Intern",
+      "Python Intern",
+      "Junior Python Developer",
+      "Machine Learning Intern",
+      "Data Analyst Intern",
+      "IT Support Intern"
+    ],
+    "locations": [
+      "United Arab Emirates",
+      "Dubai",
+      "Abu Dhabi",
+      "Remote"
+    ],
+    "date_posted": "past_month",
+    "easy_apply_only": true
+  },
+  "application_settings": {
+    "min_match_score": 60,
+    "mode": "review",
+    "max_applications_per_run": 10,
+    "human_delay_seconds": {
+      "min": 3,
+      "max": 6
+    }
+  },
+  "ai_settings": {
+    "model": "gemini-2.5-flash",
+    "use_gemini_if_available": true
+  }
+}
