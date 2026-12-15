@@ -1,73 +1,57 @@
-# 🤖 LinkedIn AI Job Application Assistant
+# AI Job Application Assistant
 
-An intelligent, safety-conscious LinkedIn co-pilot that matches your CV against LinkedIn job postings and automates Easy Apply applications.
+An independent, local-first tool for students and job seekers to compare their CV against manually supplied job descriptions and track applications. Not affiliated with or endorsed by LinkedIn or any other job platform.
 
----
+## Features
 
-## 🌟 Key Features
+- PDF or text CV input.
+- Local skill-keyword matching with an advisory score and missing skills.
+- Optional Gemini-assisted analysis with explicit opt-in.
+- Local SQLite history and manually updated application statuses.
+- Duplicate detection using a user-supplied job reference or company/title.
 
-1. **CV Relevance Matching (AI-Powered):**
-   - Automatically parses your resume (`resume.pdf`).
-   - Uses Gemini AI (or built-in semantic matcher) to calculate a **Match Score (0–100%)**, identifying matching skills, missing requirements, and whether the role fits a student/entry-level profile.
-2. **Persistent Browser Session:**
-   - Logs into your LinkedIn account once with full support for 2FA.
-   - Saves cookies locally so you never have to re-enter credentials or expose passwords.
-3. **Easy Apply Automation:**
-   - Automatically finds Easy Apply listings matching your targeted keywords and locations.
-   - Auto-fills contact information, resume attachment, and common screening questions.
-4. **Safety & Rate Protection:**
-   - **Review Mode (Default):** Pre-fills applications and pauses at the final review screen so you can inspect before clicking Submit.
-   - **Human-like delays:** Avoids rapid automated clicking to protect your LinkedIn account.
-   - **Local Database Tracker (`jobs_tracker.db`):** Remembers every job evaluated so you never re-apply or duplicate effort.
+## Platform boundaries
 
----
+The current version does not log in to LinkedIn, store browser sessions, scrape listings, open or modify job websites, fill forms, or submit applications. Find jobs and apply yourself using the platform's permitted features. Use only descriptions you are authorized to process. The optional AI request goes to Google Gemini, not a job platform.
 
-## 🚀 Quick Start Guide
+See [LinkedIn's automated activity policy](https://www.linkedin.com/help/linkedin/answer/a1341543). This project is not an official integration or a guarantee of compliance with every platform's terms.
 
-### Step 1: Log In Once
-Run the login command to open Chromium and sign into LinkedIn:
-```powershell
-python main.py login
-```
-Log in to your LinkedIn account in the browser window, then press `Enter` in the terminal to save your session.
+## Setup
 
-### Step 2: Test Search & AI Scoring (Dry Run)
-To see how the AI evaluates current job postings against your CV without submitting applications:
-```powershell
-python main.py search
+Requires Python 3.10 or later. Install PDF support:
+
+```sh
+python -m pip install -r requirements.txt
 ```
 
-### Step 3: Run the Application Assistant
-To find jobs and apply in **Supervised Review Mode** (recommended):
-```powershell
-python main.py apply
-```
-Or for fully automated applications:
-```powershell
-python main.py auto
-```
+Save a job description you are permitted to use as a local UTF-8 text file, and keep your CV locally. Then run:
 
-### Step 4: View Application Stats & History
-```powershell
+```sh
+python main.py evaluate --cv resume.pdf --description job.txt --title "AI Intern" --company "Example Company" --reference "example-001"
 python main.py stats
+python main.py status YOUR_JOB_ID APPLIED
 ```
 
----
+Use a text CV instead if desired. Copy the job ID printed by evaluate or stats. Only mark a job APPLIED after submitting it yourself. For multiple openings with the same title and company, enter distinct stable references. References are never fetched.
 
-## ⚙️ Customization (`config.json`)
+## Optional Gemini analysis
 
-You can edit `config.json` at any time to customize:
-- **Search Keywords:** e.g., `"AI Intern"`, `"Junior Python Developer"`, `"Machine Learning Intern"`
-- **Target Locations:** e.g., `"United Arab Emirates"`, `"Remote"`
-- **Minimum Match Score:** Default is `65%`
-- **Max Applications per Run:** Default is `10`
-- **Screening Answers:** Years of experience, work authorization in UAE, etc.
+Local matching is the default and does not transmit your CV. For optional cloud analysis:
 
----
-
-## 🔑 Optional: Gemini API Key
-To enable advanced LLM reasoning, copy `.env.example` to `.env` and add your Google Gemini API key:
-```env
-GEMINI_API_KEY=your_key_here
+```sh
+python -m pip install -r requirements-ai.txt
 ```
-*(If no API key is provided, the agent runs using the built-in intelligent rule-based matcher).*
+
+Copy .env.example to .env, set your own key, and add --gemini to the evaluate command. This explicitly sends CV and job text to Google. Review Google's terms and remove unnecessary personal information first; charges may apply. Scores are estimates and must not be treated as hiring decisions.
+
+## Tests
+
+```sh
+python -m unittest discover -s tests
+```
+
+## Migration
+
+Older browser-automation commands (login, search, apply, auto) and browser bot have been removed. Do not run older versions. Existing local browser_data can contain session cookies: delete it locally if no longer needed. Existing jobs_tracker.db can be retained; it may include older job records. This change does not alter other repositories or clones.
+
+MIT-licensed; see LICENSE.

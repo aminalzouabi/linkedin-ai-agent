@@ -6,4 +6,5 @@ __pycache__/
 *.db
 *.db-*
 resume.*
+job.txt
 .venv/

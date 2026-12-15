@@ -1,146 +1,61 @@
-"""
-LinkedIn AI Job Agent - Main Runner
-Entry point for managing login, job search, AI matching, and applications.
-"""
-
-import sys
+"""Local job application assistant. Never accesses job platforms."""
+import argparse
+import hashlib
 import json
 from pathlib import Path
-
-# Fix Windows console UTF-8 encoding for emojis
-if sys.platform == "win32":
-    try:
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
-    except Exception:
-        pass
-
-from playwright.sync_api import sync_playwright
-
-from easy_apply_bot import LinkedInEasyApplyBot
+from ai_matcher import AIMatcher
 from tracker import ApplicationTracker
 
-CONFIG_PATH = Path(__file__).parent / "config.json"
+ROOT = Path(__file__).resolve().parent
 
-def load_config():
-    if not CONFIG_PATH.exists():
-        print(f"Error: {CONFIG_PATH} not found.")
-        sys.exit(1)
-    with open(CONFIG_PATH, "r", encoding="utf-8") as f:
-        return json.load(f)
+def job_id(title, company, reference=""):
+    value = reference.strip() or f"{company.strip().casefold()}|{title.strip().casefold()}"
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
-def run_login():
-    """Opens a browser window for the user to log in and save session cookies."""
-    print("\n" + "="*60)
-    print("🌐 LINKEDIN LOGIN SESSION SETUP")
-    print("="*60)
-    print("1. A browser window will open.")
-    print("2. Log in to your LinkedIn account normally (including 2FA if prompted).")
-    print("3. Check the 'Remember me' box if available.")
-    print("4. Once you see your LinkedIn Feed, come back here and press Enter.")
-    print("="*60)
-
-    cfg = load_config()
-    bot = LinkedInEasyApplyBot(cfg)
-
-    with sync_playwright() as playwright:
-        context = bot.launch_browser(playwright)
-        page = context.new_page()
-        page.goto("https://www.linkedin.com/login", wait_until="domcontentloaded")
-        
-        input("\n👉 Press [ENTER] in this terminal AFTER you have logged in... ")
-        print("✅ Session cookies saved successfully in ./browser_data! You won't need to log in again.")
-        context.close()
-
-def run_search_only():
-    """Searches for jobs and calculates AI match scores without applying."""
-    cfg = load_config()
-    print("\n" + "="*60)
-    print("🔍 AI MATCH REPORT (DRY RUN - NO APPLICATIONS SUBMITTED)")
-    print("="*60)
-    bot = LinkedInEasyApplyBot(cfg)
-    bot.run(dry_run=True)
-
-def run_apply(auto: bool = False):
-    """Runs the AI job application assistant."""
-    cfg = load_config()
-    if auto:
-        cfg["application_settings"]["mode"] = "auto"
-    else:
-        cfg["application_settings"]["mode"] = "review"
-
-    mode_label = "FULLY AUTOMATED" if auto else "SUPERVISED REVIEW (Recommended)"
-    print("\n" + "="*60)
-    print(f"🚀 STARTING AI APPLICATION ASSISTANT ({mode_label})")
-    print("="*60)
-    bot = LinkedInEasyApplyBot(cfg)
-    bot.run(dry_run=False)
-
-def show_stats():
-    """Displays tracking database stats."""
-    tracker = ApplicationTracker(str(Path(__file__).parent / "jobs_tracker.db"))
-    stats = tracker.get_stats()
-    print("\n" + "="*60)
-    print("📊 APPLICATION STATISTICS & HISTORY")
-    print("="*60)
-    for status, count in stats.items():
-        print(f"  • {status:20}: {count}")
-
-    recent = tracker.get_recent(10)
-    if recent:
-        print("\nRecent Applications / Evaluations:")
-        print("-" * 60)
-        for job in recent:
-            print(f"[{job['status']:12}] Score: {job['match_score']:2}% | {job['title']} @ {job['company']}")
-            if job['notes']:
-                print(f"              Note: {job['notes']}")
-    print("="*60)
-
-def interactive_menu():
-    while True:
-        print("\n" + "="*50)
-        print("🤖 LINKEDIN AI JOB APPLICATION AGENT")
-        print("="*50)
-        print("1. Log in to LinkedIn (First-time setup / refresh session)")
-        print("2. Search & Score matching jobs (Dry Run / Test)")
-        print("3. Run AI Job Application (Supervised Review Mode - Recommended)")
-        print("4. Run AI Job Application (Fully Automatic Mode)")
-        print("5. View Application Stats & History")
-        print("6. Exit")
-        print("="*50)
-
-        choice = input("Select an option (1-6): ").strip()
-        if choice == "1":
-            run_login()
-        elif choice == "2":
-            run_search_only()
-        elif choice == "3":
-            run_apply(auto=False)
-        elif choice == "4":
-            run_apply(auto=True)
-        elif choice == "5":
-            show_stats()
-        elif choice == "6":
-            print("Goodbye!")
-            break
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--db", default=str(ROOT / "jobs_tracker.db"))
+    sub = parser.add_subparsers(dest="command", required=True)
+    evaluate = sub.add_parser("evaluate", help="Compare a manually supplied job description to your CV")
+    evaluate.add_argument("--cv", required=True, help="PDF or UTF-8 text CV")
+    evaluate.add_argument("--description", required=True, help="Local UTF-8 job description file")
+    evaluate.add_argument("--title", required=True)
+    evaluate.add_argument("--company", required=True)
+    evaluate.add_argument("--reference", default="", help="Optional manually entered stable job identifier or URL; never fetched")
+    evaluate.add_argument("--gemini", action="store_true", help="Opt in to sending CV and job text to Google Gemini")
+    evaluate.add_argument("--model", default="gemini-2.5-flash")
+    status = sub.add_parser("status", help="Manually update an existing record")
+    status.add_argument("id")
+    status.add_argument("status", choices=["REVIEWED", "APPLIED", "INTERVIEW", "REJECTED", "OFFER", "WITHDRAWN"])
+    sub.add_parser("stats", help="Show local records and counts")
+    args = parser.parse_args(argv)
+    tracker = ApplicationTracker(args.db)
+    if args.command == "evaluate":
+        path = Path(args.cv).resolve()
+        if path.suffix.lower() == ".pdf":
+            from cv_parser import CVParser
+            cv = CVParser(str(path)).parse()
         else:
-            print("Invalid selection. Please choose 1-6.")
+            cv = path.read_text(encoding="utf-8")
+        description = Path(args.description).read_text(encoding="utf-8")
+        if not cv.strip() or not description.strip():
+            parser.error("CV and description must contain readable text.")
+        key = job_id(args.title, args.company, args.reference)
+        result = AIMatcher(cv, model_name=args.model, use_gemini=args.gemini).evaluate_job(args.title, args.company, description)
+        result["job_id"] = key
+        if not tracker.is_processed(key):
+            tracker.record_job(key, args.title, args.company, url=args.reference, match_score=result["match_score"], status="REVIEWED", notes=result["reason"])
+        else:
+            result["note"] = "Already tracked; existing application status was preserved."
+        print(json.dumps(result, indent=2, ensure_ascii=True))
+    elif args.command == "status":
+        with tracker._get_connection() as conn:
+            cursor = conn.execute("UPDATE jobs SET status = ? WHERE job_id = ?", (args.status, args.id))
+            if cursor.rowcount != 1:
+                parser.error("Unknown job ID; evaluate the job first.")
+        print("Status updated. No application was submitted by this program.")
+    else:
+        print(json.dumps({"counts": tracker.get_stats(), "recent": tracker.get_recent()}, indent=2, ensure_ascii=True))
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1:
-        cmd = sys.argv[1].lower()
-        if cmd == "login":
-            run_login()
-        elif cmd == "search":
-            run_search_only()
-        elif cmd == "apply":
-            run_apply(auto=False)
-        elif cmd == "auto":
-            run_apply(auto=True)
-        elif cmd == "stats":
-            show_stats()
-        else:
-            print(f"Unknown command: {cmd}")
-            print("Usage: python main.py [login|search|apply|auto|stats]")
-    else:
-        interactive_menu()
+    main()
