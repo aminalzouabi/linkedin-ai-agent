@@ -50,8 +50,4 @@ Copy .env.example to .env, set your own key, and add --gemini to the evaluate co
 python -m unittest discover -s tests
 ```
 
-## Migration
-
-Older browser-automation commands (login, search, apply, auto) and browser bot have been removed. Do not run older versions. Existing local browser_data can contain session cookies: delete it locally if no longer needed. Existing jobs_tracker.db can be retained; it may include older job records. This change does not alter other repositories or clones.
-
 MIT-licensed; see LICENSE.
